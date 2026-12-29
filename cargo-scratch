@@ -6,10 +6,18 @@ set -euo pipefail
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   bold=$'\033[1m'
   dim=$'\033[2m'
+  red=$'\033[31m'
+  green=$'\033[32m'
+  yellow=$'\033[33m'
+  cyan=$'\033[36m'
   reset=$'\033[0m'
 else
   bold=""
   dim=""
+  red=""
+  green=""
+  yellow=""
+  cyan=""
   reset=""
 fi
 
@@ -71,13 +79,13 @@ while [[ $# -gt 0 ]]; do
       break
       ;;
     -*)
-      echo "Unknown option: $1" >&2
+      echo "${red}Unknown option: $1${reset}" >&2
       usage >&2
       exit 2
       ;;
     *)
       if [[ -n "$name" ]]; then
-        echo "Unexpected argument: $1" >&2
+        echo "${red}Unexpected argument: $1${reset}" >&2
         exit 2
       fi
       name="$1"
@@ -88,12 +96,12 @@ done
 
 name="${name:-scratch}"
 if [[ ! "$name" =~ ^[A-Za-z][A-Za-z0-9_-]*$ ]]; then
-  echo "Package name must start with a letter and use only letters, numbers, _ or -." >&2
+  echo "${red}Package name must start with a letter and use only letters, numbers, _ or -.${reset}" >&2
   exit 2
 fi
 
-command -v cargo >/dev/null 2>&1 || { echo "cargo not found" >&2; exit 1; }
-command -v nvim >/dev/null 2>&1 || { echo "nvim not found" >&2; exit 1; }
+command -v cargo >/dev/null 2>&1 || { echo "${red}cargo not found${reset}" >&2; exit 1; }
+command -v nvim >/dev/null 2>&1 || { echo "${red}nvim not found${reset}" >&2; exit 1; }
 
 if [[ "$kind" == "--lib" ]]; then
   kind_label="library"
@@ -127,7 +135,7 @@ trap on_interrupt INT TERM
 cargo init --quiet "$dir" --name "$name" "$kind" --vcs none
 
 printf '\n'
-printf '  %s%s%s  %s·  %s%s\n' "$bold" "$name" "$reset" "$dim" "$kind_label" "$reset"
+printf '  %s%s%s  %s·  %s%s\n' "$bold$cyan" "$name" "$reset" "$dim" "$kind_label" "$reset"
 printf '  %s%s%s\n' "$dim" "$(pretty_path "$dir")" "$reset"
 printf '  quit nvim, then save or delete\n\n'
 
@@ -138,7 +146,7 @@ nvim_status=$?
 set -e
 
 if [[ ! -r /dev/tty ]]; then
-  printf '  no terminal available, so the temporary project was deleted\n'
+  printf '  %sno terminal available, so the temporary project was deleted%s\n' "$yellow" "$reset"
   exit 0
 fi
 
@@ -149,16 +157,16 @@ temp_shown="$(pretty_path "$dir")"
 choose() {
   printf '\n'
   if [[ "$nvim_status" -ne 0 ]]; then
-    printf '  %snvim exited %s%s\n\n' "$dim" "$nvim_status" "$reset"
+    printf '  %snvim exited %s%s\n\n' "$yellow" "$nvim_status" "$reset"
   fi
-  printf '  %s%s%s  %s·  %s%s\n\n' "$bold" "$name" "$reset" "$dim" "$kind_label" "$reset"
+  printf '  %s%s%s  %s·  %s%s\n\n' "$bold$cyan" "$name" "$reset" "$dim" "$kind_label" "$reset"
   printf '  %ss%s  save to  %s%s%s\n' "$bold" "$reset" "$dim" "$shown" "$reset"
   printf '  %sd%s  delete\n\n' "$bold" "$reset"
   printf '  choice [%sd%s]: ' "$bold" "$reset"
 }
 
 delete_project() {
-  printf '  %sdeleted%s\n' "$bold" "$reset"
+  printf '  %sdeleted%s\n' "$red$bold" "$reset"
 }
 
 save_project() {
@@ -174,13 +182,13 @@ save_project() {
   esac
 
   if [[ -e "$dest" ]]; then
-    printf '  %salready exists%s  %s%s%s\n' "$bold" "$reset" "$dim" "$(pretty_path "$dest")" "$reset"
+    printf '  %salready exists%s  %s%s%s\n' "$yellow$bold" "$reset" "$dim" "$(pretty_path "$dest")" "$reset"
     printf '  keep the temporary copy? [y/N]: '
     raw="$(read_tty)"
     case "$raw" in
       y|Y|yes|Yes)
         saved=1
-        printf '  %skept%s  %s%s%s\n' "$bold" "$reset" "$dim" "$temp_shown" "$reset"
+        printf '  %skept%s  %s%s%s\n' "$green$bold" "$reset" "$dim" "$temp_shown" "$reset"
         ;;
       *)
         delete_project
@@ -191,15 +199,15 @@ save_project() {
 
   parent="$(dirname "$dest")"
   if ! mkdir -p "$parent"; then
-    printf '  could not create %s\n' "$(pretty_path "$parent")"
+    printf '  %scould not create%s %s\n' "$red" "$reset" "$(pretty_path "$parent")"
     return 1
   fi
   if ! mv "$dir" "$dest"; then
-    printf '  could not save to %s\n' "$(pretty_path "$dest")"
+    printf '  %scould not save to%s %s\n' "$red" "$reset" "$(pretty_path "$dest")"
     return 1
   fi
   saved=1
-  printf '  %ssaved%s  %s%s%s\n' "$bold" "$reset" "$dim" "$(pretty_path "$dest")" "$reset"
+  printf '  %ssaved%s  %s%s%s\n' "$green$bold" "$reset" "$dim" "$(pretty_path "$dest")" "$reset"
   return 0
 }
 
